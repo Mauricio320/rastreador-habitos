@@ -1,0 +1,34 @@
+# Rastreador de Hábitos
+
+Las reglas del proyecto viven en `CLAUDE.md` (raíz) y la referencia completa del
+sistema visual en `docs/design-system.md`. Léelos antes de escribir interfaz.
+
+## Design system — lo que no se negocia
+
+El sistema es una traducción a web de las Human Interface Guidelines de Apple.
+El catálogo vivo está en la ruta `/design-system`.
+
+1. Nunca un color, tamaño de fuente o radio literal en un componente: todo sale
+   de los tokens `--ds-*` de `src/styles.css`.
+2. Tipografía por nombre semántico (`t-body`, `t-headline`, `t-footnote`…),
+   nunca `text-sm` ni un tamaño arbitrario.
+3. Cifras con la clase `num` y formateadas con `src/lib/format.ts` (es-CO).
+4. Ningún control interactivo baja de 44×44.
+5. Profundidad con capas y materiales translúcidos, nunca con sombras duras.
+   `panel` no lleva borde. Nunca negro puro.
+6. Rellenos translúcidos (`bg-fill-3`, `bg-fill-4`) en controles pequeños.
+7. El color nunca es el único indicador de estado.
+8. Reutiliza los componentes de `src/components/data` antes de crear uno nuevo.
+9. Menos de ~7 opciones → `Select`; más, o agrupadas → `Combobox` (con buscador).
+10. Iconos de `lucide-react` a `size-4`/`size-5`. Nunca emojis.
+
+## shadcn/ui
+
+Instala componentes nuevos con la última versión:
+
+```bash
+pnpm dlx shadcn@latest add button
+```
+
+Después de instalarlos, re-temátizalos con los tokens del sistema: los
+primitivos no deben traer colores propios de shadcn.

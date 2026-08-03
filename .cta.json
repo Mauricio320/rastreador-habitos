@@ -1,0 +1,29 @@
+{
+  "projectName": "rastreador-de-habitos",
+  "mode": "file-router",
+  "typescript": true,
+  "tailwind": true,
+  "packageManager": "pnpm",
+  "git": false,
+  "install": true,
+  "intent": false,
+  "addOnOptions": {
+    "prisma": {
+      "database": "postgres"
+    }
+  },
+  "projectPreset": "default",
+  "includeExamples": false,
+  "routerOnly": false,
+  "version": 1,
+  "framework": "react",
+  "chosenAddOns": [
+    "shadcn",
+    "tanstack-query",
+    "prisma",
+    "neon",
+    "better-auth",
+    "eslint",
+    "nitro"
+  ]
+}

@@ -1,0 +1,477 @@
+/* ==========================================================================
+   Rastreador de Hábitos — Design System
+   Apple HIG traducido a web. Tema oscuro único.
+
+   Tres principios mandan sobre cualquier decisión suelta:
+     Claridad   — legibilidad primero, jerarquía por tipografía, no por adorno.
+     Deferencia — la interfaz cede el protagonismo al contenido: superficies
+                  planas, sin bordes decorativos, separadores de un pelo.
+     Profundidad— la elevación se expresa con capas y materiales translúcidos,
+                  nunca con sombras duras.
+
+   Los componentes consumen SOLO tokens semánticos.
+   Nunca escribas un hex dentro de un componente.
+   ========================================================================== */
+
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/jetbrains-mono';
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@plugin '@tailwindcss/typography';
+
+@custom-variant dark (&:is(.dark *));
+
+/* --------------------------------------------------------------------------
+   1. Tokens crudos — paleta de sistema en modo oscuro
+   -------------------------------------------------------------------------- */
+
+:root {
+  /* Superficies — escala elevada del modo oscuro de iOS.
+     Nunca negro puro: el negro absoluto elimina la percepción de capas. */
+  --ds-bg: #1c1c1e; /* systemBackground        */
+  --ds-surface: #2c2c2e; /* secondarySystemBackground */
+  --ds-surface-2: #3a3a3c; /* tertiarySystemBackground  */
+  --ds-surface-3: #48484a; /* hover sobre superficie elevada */
+
+  /* Separadores — hairlines, no marcos. Un borde solo existe para separar. */
+  --ds-line: #38383a; /* opaqueSeparator */
+  --ds-line-strong: #545456; /* contorno de control */
+
+  /* Rellenos translúcidos del sistema: se adaptan a la capa que tengan debajo */
+  --ds-fill: rgb(120 120 128 / 0.36);
+  --ds-fill-2: rgb(120 120 128 / 0.28);
+  --ds-fill-3: rgb(118 118 128 / 0.2);
+  --ds-fill-4: rgb(116 116 128 / 0.12);
+
+  /* Texto — contraste verificado sobre --ds-bg */
+  --ds-fg: #ffffff; /* label            15,3:1 */
+  --ds-fg-muted: #98989f; /* secondaryLabel    5,9:1  texto secundario, válido */
+  --ds-fg-subtle: #636366; /* tertiaryLabel     2,8:1  SOLO iconos y bordes decorativos */
+
+  /* Acentos — colores de sistema, variante oscura.
+     El tinte del producto es teal: es el color de la plantilla original y el
+     único de la rueda que aguanta texto pequeño con holgura. */
+  --ds-teal: #64d2ff; /* systemTeal      9,9:1  tinte, progreso, cumplido */
+  --ds-coral: #ff9f0a; /* systemOrange    8,3:1  barras de progreso general */
+  --ds-pink: #ff375f; /* systemPink      4,8:1  acento de semana */
+  --ds-amber: #ffd60a; /* systemYellow   12,1:1  rachas, acento de semana */
+
+  /* Versiones tenues para rellenos y fondos de barra */
+  --ds-teal-dim: color-mix(in oklab, var(--ds-teal) 16%, transparent);
+  --ds-coral-dim: color-mix(in oklab, var(--ds-coral) 16%, transparent);
+  --ds-pink-dim: color-mix(in oklab, var(--ds-pink) 16%, transparent);
+  --ds-amber-dim: color-mix(in oklab, var(--ds-amber) 16%, transparent);
+
+  /* Semánticos */
+  --ds-success: #30d158; /* systemGreen  8,4:1 */
+  --ds-warning: #ffd60a; /* systemYellow */
+  --ds-danger: #ff453a; /* systemRed    5,0:1 */
+  --ds-danger-dim: color-mix(in oklab, #ff453a 16%, transparent);
+  --ds-on-accent: #00202e; /* 9,8:1 sobre teal — texto sobre relleno de acento */
+
+  /* Materiales — profundidad por translucidez. Siempre con blur detrás. */
+  --ds-material-thin: rgb(44 44 46 / 0.6);
+  --ds-material-regular: rgb(28 28 30 / 0.78);
+  --ds-material-thick: rgb(28 28 30 / 0.94);
+  --ds-blur: saturate(180%) blur(20px);
+
+  /* Radios — curvatura continua al estilo de las esquinas de iOS */
+  --radius: 0.875rem;
+
+  /* --------------------------------------------------------------------
+     Mapeo shadcn/ui → tokens del design system.
+     Esto es lo que hace que los primitivos de src/components/ui hereden
+     el tema sin tocar su código.
+     -------------------------------------------------------------------- */
+  --background: var(--ds-bg);
+  --foreground: var(--ds-fg);
+  --card: var(--ds-surface);
+  --card-foreground: var(--ds-fg);
+  --popover: var(--ds-surface-2);
+  --popover-foreground: var(--ds-fg);
+  --primary: var(--ds-teal);
+  --primary-foreground: var(--ds-on-accent);
+  --secondary: var(--ds-surface-2);
+  --secondary-foreground: var(--ds-fg);
+  --muted: var(--ds-surface-2);
+  --muted-foreground: var(--ds-fg-muted);
+  --accent: var(--ds-surface-3);
+  --accent-foreground: var(--ds-fg);
+  --destructive: var(--ds-danger);
+  --destructive-foreground: var(--ds-fg);
+  --border: var(--ds-line);
+  --input: var(--ds-line-strong);
+  --ring: var(--ds-teal);
+
+  /* Paleta de gráficos — orden fijo, no reordenar: las series dependen de él */
+  --chart-1: var(--ds-teal);
+  --chart-2: var(--ds-coral);
+  --chart-3: var(--ds-pink);
+  --chart-4: var(--ds-amber);
+  --chart-5: #5e5ce6; /* systemIndigo */
+
+  --sidebar: var(--ds-surface);
+  --sidebar-foreground: var(--ds-fg);
+  --sidebar-primary: var(--ds-teal);
+  --sidebar-primary-foreground: var(--ds-on-accent);
+  --sidebar-accent: var(--ds-surface-3);
+  --sidebar-accent-foreground: var(--ds-fg);
+  --sidebar-border: var(--ds-line);
+  --sidebar-ring: var(--ds-teal);
+}
+
+/* --------------------------------------------------------------------------
+   2. Exposición como utilidades de Tailwind
+   -------------------------------------------------------------------------- */
+
+@theme inline {
+  /* San Francisco cuando el sistema la tiene; Inter es su sustituta métrica. */
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter Variable',
+    ui-sans-serif, system-ui, sans-serif;
+  --font-mono:
+    'SF Mono', 'JetBrains Mono Variable', ui-monospace, 'SFMono-Regular',
+    monospace;
+
+  /* Tokens del design system */
+  --color-bg: var(--ds-bg);
+  --color-surface: var(--ds-surface);
+  --color-surface-2: var(--ds-surface-2);
+  --color-surface-3: var(--ds-surface-3);
+  --color-line: var(--ds-line);
+  --color-line-strong: var(--ds-line-strong);
+
+  --color-fill: var(--ds-fill);
+  --color-fill-2: var(--ds-fill-2);
+  --color-fill-3: var(--ds-fill-3);
+  --color-fill-4: var(--ds-fill-4);
+
+  --color-fg: var(--ds-fg);
+  --color-fg-muted: var(--ds-fg-muted);
+  --color-fg-subtle: var(--ds-fg-subtle);
+
+  --color-teal: var(--ds-teal);
+  --color-coral: var(--ds-coral);
+  --color-pink: var(--ds-pink);
+  --color-amber: var(--ds-amber);
+  --color-teal-dim: var(--ds-teal-dim);
+  --color-coral-dim: var(--ds-coral-dim);
+  --color-pink-dim: var(--ds-pink-dim);
+  --color-amber-dim: var(--ds-amber-dim);
+
+  --color-success: var(--ds-success);
+  --color-warning: var(--ds-warning);
+  --color-danger: var(--ds-danger);
+  --color-danger-dim: var(--ds-danger-dim);
+  --color-on-accent: var(--ds-on-accent);
+
+  /* Compatibilidad shadcn */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* Radios — escala fija del sistema, curvatura de iOS */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-2xl: 28px;
+
+  /* Duraciones — micro-interacciones. Nada por encima de 300 ms. */
+  --animate-duration-fast: 150ms;
+  --animate-duration-base: 250ms;
+
+  /* Curva de muelle: el movimiento de iOS acelera y frena, nunca es lineal */
+  --ease-spring: linear(
+    0,
+    0.006,
+    0.083,
+    0.4,
+    0.729,
+    0.914,
+    0.994,
+    1.019,
+    1.014,
+    1.004,
+    1
+  );
+}
+
+/* --------------------------------------------------------------------------
+   3. Capa base
+   -------------------------------------------------------------------------- */
+
+@layer base {
+  * {
+    @apply border-line;
+  }
+
+  html {
+    color-scheme: dark;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  html,
+  body,
+  #app {
+    min-height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--ds-bg);
+    color: var(--ds-fg);
+    font-family: var(--font-sans);
+    /* Cuerpo de texto de 17 px: el mínimo cómodo de lectura de la HIG. */
+    font-size: 1.0625rem;
+    line-height: 1.375rem;
+    letter-spacing: -0.011em;
+    font-synthesis-weight: none;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    /* El body nunca hace scroll horizontal: eso ocurre dentro de HabitGrid */
+    overflow-x: hidden;
+  }
+
+  /* Foco visible en todo lo interactivo. Nunca uses outline:none sin reemplazo. */
+  :focus-visible {
+    outline: 3px solid var(--ds-teal);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+
+  /* Cifras: siempre ancho fijo para que las columnas no bailen */
+  :is(th, td) {
+    font-variant-numeric: tabular-nums;
+  }
+
+  ::selection {
+    background: var(--ds-teal-dim);
+    color: var(--ds-fg);
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--ds-fill);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--ds-line-strong);
+    background-clip: content-box;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   4. Tipografía — escala de Dynamic Type
+
+   Los once estilos del sistema. Se usan por nombre semántico, nunca por
+   tamaño suelto: `t-headline`, no `text-[17px] font-semibold`. Así el día que
+   se soporte el tamaño de texto del usuario, se cambia en un solo sitio.
+   -------------------------------------------------------------------------- */
+
+@utility t-large-title {
+  font-size: 2.125rem; /* 34 */
+  line-height: 2.5625rem; /* 41 */
+  font-weight: 700;
+  letter-spacing: -0.021em;
+}
+
+@utility t-title-1 {
+  font-size: 1.75rem; /* 28 */
+  line-height: 2.125rem; /* 34 */
+  font-weight: 700;
+  letter-spacing: -0.019em;
+}
+
+@utility t-title-2 {
+  font-size: 1.375rem; /* 22 */
+  line-height: 1.75rem; /* 28 */
+  font-weight: 600;
+  letter-spacing: -0.016em;
+}
+
+@utility t-title-3 {
+  font-size: 1.25rem; /* 20 */
+  line-height: 1.5625rem; /* 25 */
+  font-weight: 600;
+  letter-spacing: -0.012em;
+}
+
+@utility t-headline {
+  font-size: 1.0625rem; /* 17 */
+  line-height: 1.375rem; /* 22 */
+  font-weight: 600;
+  letter-spacing: -0.011em;
+}
+
+@utility t-body {
+  font-size: 1.0625rem; /* 17 */
+  line-height: 1.375rem; /* 22 */
+  font-weight: 400;
+  letter-spacing: -0.011em;
+}
+
+@utility t-callout {
+  font-size: 1rem; /* 16 */
+  line-height: 1.3125rem; /* 21 */
+  font-weight: 400;
+  letter-spacing: -0.008em;
+}
+
+@utility t-subheadline {
+  font-size: 0.9375rem; /* 15 */
+  line-height: 1.25rem; /* 20 */
+  font-weight: 400;
+  letter-spacing: -0.005em;
+}
+
+@utility t-footnote {
+  font-size: 0.8125rem; /* 13 */
+  line-height: 1.125rem; /* 18 */
+  font-weight: 400;
+  letter-spacing: -0.001em;
+}
+
+@utility t-caption-1 {
+  font-size: 0.75rem; /* 12 */
+  line-height: 1rem; /* 16 */
+  font-weight: 400;
+}
+
+@utility t-caption-2 {
+  font-size: 0.6875rem; /* 11 */
+  line-height: 0.8125rem; /* 13 */
+  font-weight: 400;
+  letter-spacing: 0.006em;
+}
+
+/* --------------------------------------------------------------------------
+   5. Utilidades del sistema
+   -------------------------------------------------------------------------- */
+
+/* Cifras: JetBrains Mono con ancho tabular */
+@utility num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+/* Encabezado de grupo, como los títulos de sección de los ajustes de iOS:
+   footnote en mayúsculas, discreto, pegado al contenido que encabeza. */
+@utility kicker {
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ds-fg-muted);
+}
+
+/* Superficie de tarjeta estándar: sin borde. La capa se lee por el salto de
+   color contra el fondo, que es como se agrupan las listas en iOS. */
+@utility panel {
+  background-color: var(--ds-surface);
+  border-radius: var(--radius-lg);
+}
+
+/* Variante con contorno, solo cuando la tarjeta va sobre otra superficie
+   elevada y el salto de color ya no basta para distinguirla. */
+@utility panel-outlined {
+  background-color: var(--ds-surface);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--radius-lg);
+}
+
+/* Material translúcido: barras que se quedan fijas sobre el contenido que
+   pasa por debajo. Sin blur el material no existe, van siempre juntos. */
+@utility material {
+  background-color: var(--ds-material-regular);
+  backdrop-filter: var(--ds-blur);
+  -webkit-backdrop-filter: var(--ds-blur);
+}
+
+@utility material-thin {
+  background-color: var(--ds-material-thin);
+  backdrop-filter: var(--ds-blur);
+  -webkit-backdrop-filter: var(--ds-blur);
+}
+
+/* Separador de un pelo, del ancho real del dispositivo */
+@utility hairline {
+  border-bottom: 1px solid var(--ds-line);
+}
+
+@media (min-resolution: 2dppx) {
+  .hairline {
+    border-bottom-width: 0.5px;
+  }
+}
+
+/* Área táctil mínima de 44×44. Se aplica al control, no al icono. */
+@utility tap {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* Fila de lista agrupada: altura de 44, hairline que respeta la sangría del
+   contenido — el separador nunca cruza el icono, igual que en iOS. */
+@utility list-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 44px;
+  padding-inline: 1rem;
+  color: var(--ds-fg);
+}
+
+/* --------------------------------------------------------------------------
+   6. Movimiento
+   -------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

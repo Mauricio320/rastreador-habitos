@@ -1,0 +1,450 @@
+// Rastreador de Hábitos — esquema de base de datos
+//
+// Etapa 2: se activa el dominio (Habito, RegistroHabito, Objetivo,
+// NotaMensual) sobre las tablas de Better Auth de la etapa 1.
+//
+// Convención de fechas: "anio"/"mes" son enteros sueltos, 0-indexados igual
+// que Date, y se usan tal cual en Objetivo/NotaMensual. El campo `fecha` de
+// RegistroHabito es distinto: es una columna `@db.Date`, que Postgres siempre
+// devuelve como medianoche UTC sin importar cómo se escribió. Por eso
+// src/lib/habits.server.ts construye y lee ese campo en UTC (Date.UTC /
+// getUTCDate), nunca con `new Date(anio, mes, dia)` en hora local como hace
+// src/lib/format.ts para el resto de la app — mezclar ambas convenciones en
+// esa columna desplaza el día según la zona horaria del servidor.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Better Auth
+// Los nombres de tabla en minúscula son los que espera el adaptador.
+// ---------------------------------------------------------------------------
+
+model User {
+  id            String   @id
+  name          String
+  email         String   @unique
+  emailVerified Boolean  @default(false)
+  image         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  sessions Session[]
+  accounts Account[]
+
+  habitos         Habito[]
+  objetivos       Objetivo[]
+  notas           NotaMensual[]
+  retos           Reto[]
+  metasAhorro     MetaAhorro[]
+  metaNutricional MetaNutricional?
+  comidas         RegistroComida[]
+  rutinas         Rutina[]
+  sesiones        SesionEntrenamiento[]
+
+  // Denormalizado desde Suscripcion.estado para no hacer join en cada
+  // creación de hábito/reto/meta/rutina — src/lib/plan-limits.ts lo lee en
+  // caliente. El webhook de Stripe (src/lib/billing.server.ts) es el único
+  // que lo escribe; nunca se cambia a mano.
+  plan        Plan         @default(FREE)
+  suscripcion Suscripcion?
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  token     String   @unique
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String    @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime? @default(now())
+  updatedAt  DateTime? @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+// ---------------------------------------------------------------------------
+// Dominio
+// ---------------------------------------------------------------------------
+
+model Habito {
+  id     String  @id @default(cuid())
+  nombre String
+  meta   Int? // días objetivo al mes; null = la meta es "todos los días posibles"
+  orden  Int     @default(0)
+  activo Boolean @default(true) // archivado (activo=false) conserva el historial de registros
+
+  creadoEn DateTime @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  registros RegistroHabito[]
+
+  @@index([userId, activo, orden])
+  @@map("habito")
+}
+
+model RegistroHabito {
+  id     String         @id @default(cuid())
+  fecha  DateTime       @db.Date
+  estado EstadoRegistro
+
+  habitoId String
+  habito   Habito @relation(fields: [habitoId], references: [id], onDelete: Cascade)
+
+  // Un hábito solo puede tener un registro por día: marcar de nuevo actualiza,
+  // nunca duplica.
+  @@unique([habitoId, fecha])
+  @@map("registro_habito")
+}
+
+enum EstadoRegistro {
+  CUMPLIDO
+  FALLADO
+
+  @@map("estado_registro")
+}
+
+model Objetivo {
+  id       String  @id @default(cuid())
+  etiqueta String
+  cumplido Boolean @default(false)
+
+  // 0-indexado, igual que Date. Un objetivo pertenece al mes en que se creó.
+  anio Int
+  mes  Int
+
+  creadoEn DateTime @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, anio, mes])
+  @@map("objetivo")
+}
+
+model NotaMensual {
+  id        String @id @default(cuid())
+  contenido String @default("")
+
+  anio Int
+  mes  Int
+
+  actualizadoEn DateTime @updatedAt
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Una nota por usuario y mes: guardar siempre es un upsert.
+  @@unique([userId, anio, mes])
+  @@map("nota_mensual")
+}
+
+model Reto {
+  id          String  @id @default(cuid())
+  nombre      String
+  descripcion String?
+  meta        Int? // días objetivo cumplidos dentro del reto; null = todos los días del rango
+  orden       Int     @default(0)
+
+  // @db.Date, igual que RegistroHabito.fecha: se construyen y se leen en UTC
+  // (src/lib/date-columns.ts), nunca en hora local. "Vigente" / "Próximo" /
+  // "Finalizado" se calcula comparando estas fechas con hoy — no hay un
+  // booleano "activo" aparte, sería un segundo lugar donde ese estado puede
+  // desincronizarse del rango real.
+  fechaInicio DateTime @db.Date
+  fechaFin    DateTime @db.Date
+
+  creadoEn DateTime @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  registros       RegistroReto[]
+  actualizaciones ActualizacionReto[]
+
+  @@index([userId, orden])
+  @@map("reto")
+}
+
+model RegistroReto {
+  id     String         @id @default(cuid())
+  fecha  DateTime       @db.Date
+  estado EstadoRegistro
+
+  retoId String
+  reto   Reto   @relation(fields: [retoId], references: [id], onDelete: Cascade)
+
+  // Un reto solo puede tener un registro por día: marcar de nuevo actualiza,
+  // nunca duplica. Misma forma que RegistroHabito, tabla aparte porque un
+  // reto tiene rango propio (fechaInicio/fechaFin) en vez de ser indefinido.
+  @@unique([retoId, fecha])
+  @@map("registro_reto")
+}
+
+model ActualizacionReto {
+  id        String @id @default(cuid())
+  contenido String
+
+  // 0-indexado, igual que Objetivo/NotaMensual.
+  anio Int
+  mes  Int
+
+  creadoEn DateTime @default(now())
+
+  retoId String
+  reto   Reto   @relation(fields: [retoId], references: [id], onDelete: Cascade)
+
+  // Una actualización por reto y mes: guardar siempre es un upsert, igual que NotaMensual.
+  @@unique([retoId, anio, mes])
+  @@map("actualizacion_reto")
+}
+
+model MetaAhorro {
+  id          String  @id @default(cuid())
+  nombre      String
+  descripcion String?
+  montoMeta   Int // en pesos enteros, sin decimales (ver formatCurrency en src/lib/format.ts)
+  orden       Int     @default(0)
+  activo      Boolean @default(true) // archivar conserva el historial de aportes, no hay borrado real
+
+  // @db.Date, igual que las demás fechas sueltas del dominio. Opcional: una
+  // meta de ahorro no necesariamente tiene fecha límite.
+  fechaObjetivo DateTime? @db.Date
+
+  creadoEn DateTime @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  aportes AporteAhorro[]
+
+  @@index([userId, activo, orden])
+  @@map("meta_ahorro")
+}
+
+model AporteAhorro {
+  id    String   @id @default(cuid())
+  fecha DateTime @db.Date
+  // Positivo = depósito, negativo = retiro. Nunca cero (se valida en el schema).
+  monto Int
+  nota  String?
+
+  creadoEn DateTime @default(now())
+
+  metaAhorroId String
+  metaAhorro   MetaAhorro @relation(fields: [metaAhorroId], references: [id], onDelete: Cascade)
+
+  // A diferencia de RegistroHabito/RegistroReto, aquí sí puede haber más de un
+  // aporte el mismo día (dos depósitos, o un depósito y un retiro), así que no
+  // hay unique en (metaAhorroId, fecha).
+  @@index([metaAhorroId, fecha])
+  @@map("aporte_ahorro")
+}
+
+// Meta nutricional: una fila por usuario (o ninguna, si no ha configurado
+// metas todavía). Cada macro es independiente y opcional — alguien puede
+// querer contar solo calorías, sin llevar proteína/carbohidratos/grasa.
+model MetaNutricional {
+  id            String @id @default(cuid())
+  calorias      Int?
+  proteina      Int?
+  carbohidratos Int?
+  grasa         Int?
+
+  actualizadoEn DateTime @updatedAt
+
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("meta_nutricional")
+}
+
+model RegistroComida {
+  id            String     @id @default(cuid())
+  fecha         DateTime   @db.Date
+  tipo          TipoComida
+  descripcion   String
+  calorias      Int?
+  proteina      Int?
+  carbohidratos Int?
+  grasa         Int?
+
+  creadoEn DateTime @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // A diferencia de RegistroHabito/RegistroReto, un día tiene varias comidas:
+  // no hay unique en (userId, fecha).
+  @@index([userId, fecha])
+  @@map("registro_comida")
+}
+
+enum TipoComida {
+  DESAYUNO
+  ALMUERZO
+  CENA
+  SNACK
+
+  @@map("tipo_comida")
+}
+
+// Rutina: el plan (qué ejercicios, con qué meta de series/repeticiones).
+// SesionEntrenamiento: lo que de verdad se hizo un día — puede seguir una
+// rutina o ser libre (rutinaId null). Misma separación plan/ejecución que ya
+// existe en el resto del dominio (Habito=plan, RegistroHabito=ejecución).
+model Rutina {
+  id          String  @id @default(cuid())
+  nombre      String
+  descripcion String?
+  orden       Int     @default(0)
+  activo      Boolean @default(true) // archivar conserva las sesiones que la usaron
+
+  creadoEn DateTime @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  ejercicios EjercicioRutina[]
+  sesiones   SesionEntrenamiento[]
+
+  @@index([userId, activo, orden])
+  @@map("rutina")
+}
+
+model EjercicioRutina {
+  id                   String @id @default(cuid())
+  nombre               String
+  seriesObjetivo       Int
+  repeticionesObjetivo Int
+  pesoObjetivo         Float? // kg; opcional, algunos ejercicios son con peso corporal
+  orden                Int    @default(0)
+
+  rutinaId String
+  rutina   Rutina @relation(fields: [rutinaId], references: [id], onDelete: Cascade)
+
+  @@index([rutinaId, orden])
+  @@map("ejercicio_rutina")
+}
+
+model SesionEntrenamiento {
+  id              String   @id @default(cuid())
+  fecha           DateTime @db.Date
+  duracionMinutos Int?
+  notas           String?
+
+  creadoEn DateTime @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Si se borra la rutina, la sesión queda como libre en vez de desaparecer:
+  // ya se entrenó, eso no cambia porque el plan se haya eliminado.
+  rutinaId String?
+  rutina   Rutina? @relation(fields: [rutinaId], references: [id], onDelete: SetNull)
+
+  ejercicios EjercicioSesion[]
+
+  // Un día puede tener más de una sesión (mañana y tarde): sin unique en fecha.
+  @@index([userId, fecha])
+  @@map("sesion_entrenamiento")
+}
+
+model EjercicioSesion {
+  id           String @id @default(cuid())
+  nombre       String
+  series       Int
+  repeticiones Int
+  peso         Float?
+  orden        Int    @default(0)
+
+  sesionId String
+  sesion   SesionEntrenamiento @relation(fields: [sesionId], references: [id], onDelete: Cascade)
+
+  @@index([sesionId, orden])
+  @@map("ejercicio_sesion")
+}
+
+// ---------------------------------------------------------------------------
+// Planes y facturación
+// ---------------------------------------------------------------------------
+
+enum Plan {
+  FREE
+  PRO
+
+  @@map("plan")
+}
+
+// Metadatos de Stripe para la suscripción del usuario. Separado de User (que
+// solo guarda el `plan` vigente, para lectura rápida) porque esto es estado
+// de un sistema externo: se reconstruye entero desde los webhooks de Stripe,
+// nunca es la fuente de verdad de si el usuario puede usar la app o no.
+//
+// Solo existe una vez que el usuario inició al menos un checkout — antes de
+// eso no hay fila, y User.plan es FREE por defecto.
+model Suscripcion {
+  id                          String    @id @default(cuid())
+  stripeCustomerId            String    @unique
+  stripeSubscriptionId        String?   @unique
+  stripePriceId               String?
+  // Estado tal cual lo reporta Stripe: active, trialing, past_due, canceled,
+  // incomplete, incomplete_expired, unpaid. Se guarda como texto en vez de
+  // enum porque Stripe puede añadir estados nuevos sin previo aviso.
+  estado                      String?
+  periodoActualFin            DateTime?
+  canceladaAlFinalizarPeriodo Boolean   @default(false)
+
+  actualizadoEn DateTime @updatedAt
+
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("suscripcion")
+}
